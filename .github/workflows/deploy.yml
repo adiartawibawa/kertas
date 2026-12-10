@@ -31,6 +31,9 @@ jobs:
       - name: Generate static site
         run: npm run generate
 
+      - name: Pastikan /en tidak dihasilkan build
+        run: test ! -e .output/public/en
+
       - name: Pastikan domain placeholder tidak ikut terbawa
         run: |
           if grep -rl 'domainanda.com' .output/public; then
@@ -53,20 +56,29 @@ jobs:
       DIR: /var/www/kertaas
 
     steps:
+      - name: Bersihkan sisa workspace
+        run: rm -rf site
+
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
           name: site
           path: site
 
+      - name: Pastikan /en tidak ada di artifact
+        run: |
+          if [ -e site/en ]; then
+            echo "::error::site/en tidak boleh ada"
+            exit 1
+          fi
+
       - name: Rilis
         run: |
+          set -euo pipefail
           REL="$DIR/releases/${GITHUB_SHA}"
 
           mkdir -p "$REL"
-
           rsync -a --delete site/ "$REL/"
-
           chmod -R a+rX "$REL"
 
           ln -sfn "$REL" "$DIR/current.tmp"
